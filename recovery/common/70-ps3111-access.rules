@@ -1,0 +1,24 @@
+# udev rule template: lets a dedicated group open a PS3111 target drive read-only for the recovery tools.
+#
+# Install as root and keep the match keys that fit your unit.
+# Create the group first and add your user: `sudo groupadd --system ps3111 && sudo usermod -aG ps3111 <user>` (re-login, or run the tools through `sg ps3111 -c "..."`).
+# Then copy to /etc/udev/rules.d/ and run `udevadm control --reload && udevadm trigger`.
+#
+# udev resolves the group when it parses the rules and ignores an unknown one, so create the group before the reload.
+# The group is a system group because systemd deprecates device ownership by non-system accounts.
+# Keep your user out of `disk`: it can write every disk on the host.
+#
+# MODE 0440 allows read-only opens only. It does not block writes through SG_IO.
+# The tools run under python3-rawio (CAP_SYS_RAWIO), which lets any ATA command through SG_IO on a read-only descriptor.
+# The only barrier against media writes is the command whitelist in the tools.
+#
+# Match by controller identity, stable across ROM, burner and SATAFIRM.
+# Normal mode reports the brand model and stays root:disk, so tools that may meet it run through sudo (docs/setup.md).
+# Whole disk only:
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTRS{model}=="PS3111*", GROUP="ps3111", MODE="0440"
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTRS{model}=="SATABURN*", GROUP="ps3111", MODE="0440"
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTRS{model}=="SATAFIRM*", GROUP="ps3111", MODE="0440"
+#
+# Or pin one physical port: replace the three model lines with this one (ID_PATH from `udevadm info --query=property --name=<node>`).
+# The model match stays, so the drive in normal mode remains root:disk.
+# SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_PATH}=="<pci-...-ata-N.0>", ATTRS{model}=="PS3111*|SATABURN*|SATAFIRM*", GROUP="ps3111", MODE="0440"
